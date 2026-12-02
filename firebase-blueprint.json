@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "Batch": {
+      "title": "Batch",
+      "description": "An institute class or student batch with configurable custom student columns.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Batch or class display name (1 to 60 characters)."
+        },
+        "customColumns": {
+          "type": "array",
+          "description": "Ordered list of custom student column headers (e.g., Roll No, Phone, Shift). Max 12."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "customColumns", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "A student enrolled in an institute batch with custom column values.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching Firebase Auth UID."
+        },
+        "batchId": {
+          "type": "string",
+          "description": "Parent batch document ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Student full name (1 to 80 characters)."
+        },
+        "qrCode": {
+          "type": "string",
+          "description": "Optional teacher-assigned Student ID / QR code identifier for in-group QR attendance scanning (0 to 120 characters)."
+        },
+        "columnValues": {
+          "type": "object",
+          "description": "Map of custom column name to string value."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display order index."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "batchId", "name", "columnValues", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Monthly attendance record for one student in one batch. Ticked day numbers represent Present; absent days are omitted.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching Firebase Auth UID."
+        },
+        "batchId": {
+          "type": "string",
+          "description": "Parent batch document ID."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Student document ID."
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Month identifier in YYYY-MM format (e.g., 2026-11)."
+        },
+        "presentDays": {
+          "type": "array",
+          "description": "List of day-of-month integers (1-31) where the student is marked Present."
+        },
+        "lockedDays": {
+          "type": "array",
+          "description": "Optional list of day-of-month integers (1-31) locked against single-tap or bulk changes until long-press unlocked."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "batchId", "studentId", "monthKey", "presentDays", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/batches/{batchId}": {
+      "schema": { "$ref": "#/entities/Batch" },
+      "description": "Institute batches owned by the authenticated staff member."
+    },
+    "/users/{userId}/batches/{batchId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Students and their custom column values inside a batch."
+    },
+    "/users/{userId}/batches/{batchId}/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Monthly present-day ticks for each student in a batch."
+    }
+  }
+}

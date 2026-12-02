@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Hello E-Attendance</string>
+    <string name="institute_tagline">Hello E-Attendance · Smart Register</string>
+    <string name="sign_in_title">Hello E-Attendance</string>
+    <string name="sign_in_subtitle">Automatic monthly registers, custom student columns, and instant daily tick-or-untick attendance synced securely to the cloud.</string>
+    <string name="sign_in_google_cta">Sign in with Google</string>
+    <string name="present_label">Present</string>
+    <string name="absent_label">Absent</string>
+    <string name="manage_columns_title">Student Columns</string>
+    <string name="share_report">Share CSV Report</string>
+    <string name="sign_out">Sign Out</string>
+</resources>

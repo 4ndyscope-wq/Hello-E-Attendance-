@@ -1,0 +1,151 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMonthKey(monthKey) {
+      return monthKey is string && monthKey.size() == 7 && monthKey.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidBatch(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.customColumns is list && data.customColumns.size() <= 12 &&
+             (data.customColumns.size() == 0 || (data.customColumns[0] is string && data.customColumns[0].size() <= 40)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudent(data, userId, batchId) {
+      return data.userId is string && data.userId == userId &&
+             data.batchId is string && data.batchId == batchId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             (!('qrCode' in data) || (data.qrCode is string && data.qrCode.size() <= 120)) &&
+             data.columnValues is map && data.columnValues.size() <= 15 &&
+             data.sortOrder is int && data.sortOrder >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAttendanceRecord(data, userId, batchId) {
+      return data.userId is string && data.userId == userId &&
+             data.batchId is string && data.batchId == batchId &&
+             isValidId(data.studentId) &&
+             isValidMonthKey(data.monthKey) &&
+             data.presentDays is list && data.presentDays.size() <= 31 &&
+             (data.presentDays.size() == 0 || (data.presentDays[0] is int && data.presentDays[0] >= 1 && data.presentDays[0] <= 31)) &&
+             (!('lockedDays' in data) || (
+               data.lockedDays is list && data.lockedDays.size() <= 31 &&
+               (data.lockedDays.size() == 0 || (data.lockedDays[0] is int && data.lockedDays[0] >= 1 && data.lockedDays[0] <= 31))
+             )) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collections ---
+    match /users/{userId}/batches/{batchId} {
+      allow get: if isOwner(userId) && isValidId(batchId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(batchId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'customColumns', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'customColumns', 'createdAt', 'updatedAt']) &&
+                       isValidBatch(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(batchId) &&
+                       isValidBatch(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['customColumns', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'customColumns', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(batchId);
+
+      match /students/{studentId} {
+        allow get: if isOwner(userId) && isValidId(batchId) && isValidId(studentId);
+        allow list: if isOwner(userId) && isValidId(batchId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(batchId) &&
+                         isValidId(studentId) &&
+                         incoming().keys().hasAll(['userId', 'batchId', 'name', 'columnValues', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'batchId', 'name', 'qrCode', 'columnValues', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                         isValidStudent(incoming(), userId, batchId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/batches/$(batchId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(batchId) &&
+                         isValidId(studentId) &&
+                         isValidStudent(incoming(), userId, batchId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().batchId == existing().batchId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'qrCode', 'columnValues', 'sortOrder', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(batchId) && isValidId(studentId);
+      }
+
+      match /attendance/{recordId} {
+        allow get: if isOwner(userId) && isValidId(batchId) && isValidId(recordId);
+        allow list: if isOwner(userId) && isValidId(batchId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(batchId) &&
+                         isValidId(recordId) &&
+                         incoming().keys().hasAll(['userId', 'batchId', 'studentId', 'monthKey', 'presentDays', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'batchId', 'studentId', 'monthKey', 'presentDays', 'lockedDays', 'createdAt', 'updatedAt']) &&
+                         isValidAttendanceRecord(incoming(), userId, batchId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/batches/$(batchId)) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/batches/$(batchId)/students/$(incoming().studentId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(batchId) &&
+                         isValidId(recordId) &&
+                         isValidAttendanceRecord(incoming(), userId, batchId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().batchId == existing().batchId &&
+                         incoming().studentId == existing().studentId &&
+                         incoming().monthKey == existing().monthKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['presentDays', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['lockedDays', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['presentDays', 'lockedDays', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(batchId) && isValidId(recordId);
+      }
+    }
+  }
+}

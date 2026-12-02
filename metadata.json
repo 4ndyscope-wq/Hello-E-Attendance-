@@ -1,0 +1,6 @@
+{
+  "name": "Hello E-Attendance",
+  "description": "Smart institute e-attendance register with automatic month detection, customizable student columns, and one-tap present/absent tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
